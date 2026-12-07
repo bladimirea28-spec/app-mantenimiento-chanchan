@@ -11,14 +11,26 @@
    - Las chispas se dibujan en un hilo aparte (OffscreenCanvas + Worker) y su
      velocidad no depende de si la pantalla es de 60 o 120 Hz.
    - Nada de desenfoques en vivo: el brillo de neón son trazos superpuestos.
-   - Un solo reloj para todo (no hay pasos encadenados que se atrasen). */
+   - Un solo reloj para todo (no hay pasos encadenados que se atrasen).
+   - v29: cada capa que aparece/desaparece es su propio <svg> (la tarjeta de
+     video las anima aunque el procesador esté ocupado); arranca recién
+     cuando la pantalla ya pintó el primer cuadro (no empieza "a la mitad");
+     el resto de la app se carga cuando termina el dibujo del engranaje
+     (window.entradaDibujada), así no le roba fuerza a la animación.
+   - Tras una actualización silenciosa (sessionStorage "sin_intro") no sale. */
 (function(){
   const splash = document.getElementById("splash");
   const SIN_MOV = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const FIN_MS = 4750;           // 3,25 s de animación + 1,5 s con el final quieto
+  const FIN_MS = 4250;           // 3,25 s de animación + 1 s con el final quieto
+  const DIBUJO_MS = 700;         // engranaje dibujado: desde aquí se carga la app
   const estado = { terminada:false, appLista:false, saltar:false, cerrada:false, hilo:null, detener:null };
-  let avisarCerrada;
+  let avisarCerrada, avisarDibujada;
   window.entradaCerrada = new Promise(r => { avisarCerrada = r; });
+  window.entradaDibujada = new Promise(r => { avisarDibujada = r; });
+
+  let sinIntro = false;
+  try{ sinIntro = sessionStorage.getItem("sin_intro") === "1"; sessionStorage.removeItem("sin_intro"); }catch(e){}
+  if(splash && sinIntro){ splash.remove(); estado.cerrada = true; avisarDibujada(); avisarCerrada(); window.ocultarSplash = function(){}; return; }
 
   function cerrar(){
     if(estado.cerrada) return;
@@ -38,8 +50,8 @@
   }
   // La app avisa cuando ya cargó (js/inicio.js); la entrada se va cuando ambas cosas terminaron.
   window.ocultarSplash = function(){ estado.appLista = true; intentarCerrar(); };
-  if(!splash){ estado.cerrada = true; avisarCerrada(); return; }
-  splash.addEventListener("click", () => { estado.saltar = true; intentarCerrar(); });
+  if(!splash){ estado.cerrada = true; avisarDibujada(); avisarCerrada(); return; }
+  splash.addEventListener("click", () => { estado.saltar = true; avisarDibujada(); intentarCerrar(); });
 
   /* ---------- Dibujo ---------- */
   const rad = g => g * Math.PI / 180;
@@ -64,26 +76,20 @@
 
   let rejilla = "";
   for(let v = 20; v <= 180; v += 16) rejilla += `<line x1="${v}" y1="20" x2="${v}" y2="180"/><line x1="20" y1="${v}" x2="180" y2="${v}"/>`;
-  const tramosLuz = TRAMOS.map((d, i) => `<g class="tramo" style="--i:${i}"><path d="${d}" class="c-neon" stroke-width="12" opacity=".16"/><path d="${d}" class="c-neon" stroke-width="5"/><path d="${d}" class="c-neon2" stroke-width="1.6"/></g>`).join("");
+  const capa = (clase, extra, cuerpo) => `<svg class="capa ${clase}" ${extra || ""} viewBox="0 0 200 200" fill="none" stroke-linecap="round" stroke-linejoin="round">${cuerpo}</svg>`;
+  const tramosLuz = TRAMOS.map((d, i) => capa("tramo", `style="--i:${i}"`, `<path d="${d}" class="c-neon" stroke-width="12" opacity=".16"/><path d="${d}" class="c-neon" stroke-width="5"/><path d="${d}" class="c-neon2" stroke-width="1.6"/>`)).join("");
   const marcas = [.15, ...PUNTOS.map((_, i) => T_TRAMO(i) + .12), 1.8];
   const pct = marcas.slice(0, -1).map((t, k) => `<span style="--del:${t.toFixed(2)}s;--dur:${(marcas[k + 1] - t).toFixed(2)}s">${k * 20}%</span>`).join("") + `<span class="fin">OK</span>`;
   splash.innerHTML = `
-    <svg class="pieza" viewBox="0 0 200 200" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <defs>
-        <linearGradient id="splash-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ECFFF5"/><stop offset=".45" stop-color="#4CE39A"/><stop offset=".55" stop-color="#1D8656"/><stop offset="1" stop-color="#B5F2D2"/></linearGradient>
-        <clipPath id="splash-recorte"><circle cx="100" cy="100" r="80"/></clipPath>
-      </defs>
-      <g class="plano c-grid" stroke-width=".8" clip-path="url(#splash-recorte)">${rejilla}</g>
-      <g class="c-tenue" stroke-width="5">${TRAMOS.map(d => `<path d="${d}"/>`).join("")}</g>
+    <div class="pieza">
+      ${capa("plano", "", `<defs><clipPath id="splash-recorte"><circle cx="100" cy="100" r="80"/></clipPath></defs><g class="c-grid" stroke-width=".8" clip-path="url(#splash-recorte)">${rejilla}</g>`)}
+      ${capa("base", "", `<g class="c-tenue" stroke-width="5">${TRAMOS.map(d => `<path d="${d}"/>`).join("")}</g>`)}
       ${tramosLuz}
-      <circle cx="100" cy="100" r="90" class="anillo-flash" stroke="#FFFFFF" stroke-width="6"/>
-      <circle cx="100" cy="100" r="30" class="c-neon" stroke-width=".8" stroke-dasharray="3 3" opacity=".4"/>
-      <path class="relleno" d="${ENGRANAJE}" fill="url(#splash-metal)" fill-rule="evenodd" stroke="none"/>
-      <path class="dib c-neon" d="${ENGRANAJE}" pathLength="1" stroke-width="7" opacity=".16"/>
-      <path class="dib c-neon" d="${ENGRANAJE}" pathLength="1" stroke-width="3.6" opacity=".45"/>
-      <path class="dib c-neon2" d="${ENGRANAJE}" pathLength="1" stroke-width="1.6"/>
-      <path class="muestreo" d="${ENGRANAJE}" stroke="none"/>
-    </svg>
+      ${capa("anillo-flash", "", `<circle cx="100" cy="100" r="90" stroke="#FFFFFF" stroke-width="6"/>`)}
+      ${capa("base", "", `<circle cx="100" cy="100" r="30" class="c-neon" stroke-width=".8" stroke-dasharray="3 3" opacity=".4"/>`)}
+      ${capa("relleno", "", `<defs><linearGradient id="splash-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ECFFF5"/><stop offset=".45" stop-color="#4CE39A"/><stop offset=".55" stop-color="#1D8656"/><stop offset="1" stop-color="#B5F2D2"/></linearGradient></defs><path d="${ENGRANAJE}" fill="url(#splash-metal)" fill-rule="evenodd" stroke="none"/>`)}
+      ${capa("base", "", `<path class="dib c-neon" d="${ENGRANAJE}" pathLength="1" stroke-width="7" opacity=".16"/><path class="dib c-neon" d="${ENGRANAJE}" pathLength="1" stroke-width="3.6" opacity=".45"/><path class="dib c-neon2" d="${ENGRANAJE}" pathLength="1" stroke-width="1.6"/><path class="muestreo" d="${ENGRANAJE}" stroke="none"/>`)}
+    </div>
     <div class="escaner"><div class="barra"></div></div>
     <div class="pct">${pct}</div>
     <canvas class="chispas"></canvas>
@@ -94,6 +100,7 @@
 
   if(SIN_MOV){
     splash.classList.add("quieta");
+    avisarDibujada();
     setTimeout(() => { estado.terminada = true; intentarCerrar(); }, 1500);
     return;
   }
@@ -173,6 +180,29 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      // Porcentaje 0 → 100 que sube parejo (dibujado aquí, fuera del hilo principal).
+      var pc = cfg.pct;
+      if(pc && t >= pc.marcas[0][0] && t < pc.finHasta){
+        var txt, alfa = 1;
+        if(t >= pc.okDesde){
+          txt = "OK";
+          if(t > pc.finDesde) alfa = Math.max(0, 1 - (t - pc.finDesde) / (pc.finHasta - pc.finDesde));
+        }else{
+          var val = 100, mk = pc.marcas;
+          for(var u = 0; u < mk.length - 1; u++){
+            if(t < mk[u + 1][0]){ val = mk[u][1] + (mk[u + 1][1] - mk[u][1]) * (t - mk[u][0]) / (mk[u + 1][0] - mk[u][0]); break; }
+          }
+          txt = Math.round(val) + "%";
+        }
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = alfa;
+        ctx.font = "800 " + pc.tam + "px system-ui, -apple-system, Roboto, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineJoin = "round"; ctx.lineWidth = pc.tam * .3; ctx.strokeStyle = "rgba(3,11,6,.75)";
+        ctx.strokeText(txt, pc.x, pc.y);
+        ctx.fillStyle = "#FFFFFF"; ctx.fillText(txt, pc.x, pc.y);
+        ctx.globalAlpha = 1;
+      }
       raf(cuadro);
     }
     return { start:function(){ raf(cuadro); } };
@@ -196,21 +226,33 @@
   });
   guion.push({ tipo:"rafaga", t:2.0, x:cx, y:cy, n:90, vel:4.4, abanico:Math.PI * 2 });
   // Nítido (hasta 3×) pero sin pasarse de ~4 millones de píxeles en pantallas grandes.
-  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1, Math.sqrt(4e6 / (W * H))));
-  const cfg = { w:W, h:H, dpr, escala:ancho / 250, colores:["#FFFFFF", "#C9FBE0", "#4CE39A"], guion, inicio:performance.timeOrigin + performance.now() };
+  const dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1, Math.sqrt(3e6 / (W * H))));
   const cv = splash.querySelector(".chispas");
-  try{
-    if(typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in HTMLCanvasElement.prototype && typeof Worker !== "undefined"){
-      const fuente = URL.createObjectURL(new Blob([bez.toString() + "\n" + Motor.toString() + "\nonmessage=function(e){Motor(e.data.canvas,e.data.cfg).start();};"], { type:"text/javascript" }));
-      const off = cv.transferControlToOffscreen();
-      estado.hilo = new Worker(fuente);
-      estado.hilo.postMessage({ canvas:off, cfg }, [off]);
-    }else{
-      estado.detener = { si:false }; cfg.detener = estado.detener;
-      Motor(cv, cfg).start();
-    }
-  }catch(e){ /* sin chispas no pasa nada: el resto de la entrada sigue igual */ }
-  void splash.offsetWidth;
-  splash.classList.add("corre");
-  setTimeout(() => { estado.terminada = true; intentarCerrar(); }, FIN_MS);
+  // Arranca cuando ya se pintó el primer cuadro (si no, en un celular lento
+  // la animación empezaba "a la mitad" y se veía a saltos).
+  let arrancada = false;
+  function arrancar(){
+    if(arrancada) return;
+    arrancada = true;
+    const pctCfg = { x:cx, y:cy, tam:Math.round(17 * ancho / 250), okDesde:1.8, finDesde:2.05, finHasta:2.15,
+      marcas:[[.15, 0], ...PUNTOS.map((_, i) => [T_TRAMO(i) + .12, (i + 1) * 20])] };
+    const cfg = { w:W, h:H, dpr, escala:ancho / 250, colores:["#FFFFFF", "#C9FBE0", "#4CE39A"], guion, pct:pctCfg, inicio:performance.timeOrigin + performance.now() };
+    try{
+      splash.classList.add("pct-lienzo");   // el % lo dibuja el lienzo; si falla, quedan los de HTML
+      if(typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in HTMLCanvasElement.prototype && typeof Worker !== "undefined"){
+        const fuente = URL.createObjectURL(new Blob([bez.toString() + "\n" + Motor.toString() + "\nonmessage=function(e){Motor(e.data.canvas,e.data.cfg).start();};"], { type:"text/javascript" }));
+        const off = cv.transferControlToOffscreen();
+        estado.hilo = new Worker(fuente);
+        estado.hilo.postMessage({ canvas:off, cfg }, [off]);
+      }else{
+        estado.detener = { si:false }; cfg.detener = estado.detener;
+        Motor(cv, cfg).start();
+      }
+    }catch(e){ splash.classList.remove("pct-lienzo"); /* sin chispas no pasa nada: el resto sigue igual */ }
+    splash.classList.add("corre");
+    setTimeout(avisarDibujada, DIBUJO_MS);
+    setTimeout(() => { estado.terminada = true; intentarCerrar(); }, FIN_MS);
+  }
+  requestAnimationFrame(() => requestAnimationFrame(arrancar));
+  setTimeout(arrancar, 150);   // respaldo si el navegador no da cuadros (pestaña oculta)
 })();

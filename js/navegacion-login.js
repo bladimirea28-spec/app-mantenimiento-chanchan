@@ -31,8 +31,6 @@ function esPantallaFormulario(id){
 }
 
 function irA(idPantalla){
-  // Llegó una versión nueva mientras llenaba un formulario: se usa al salir.
-  if(window.__recargarAlVolver && !esPantallaFormulario(idPantalla)){ location.reload(); return; }
   const anterior = (document.querySelector(".pantalla.activa") || {}).id;
   document.querySelectorAll(".pantalla").forEach(p=>p.classList.remove("activa"));
   document.getElementById(idPantalla).classList.add("activa");
@@ -199,6 +197,13 @@ function actualizarCuentaGuardada(sesion){
 
 /* Arranque y vuelta al ingreso: muestra las cuentas guardadas o el formulario. */
 function prepararIngreso(){
+  // Recarga silenciosa por versión nueva: vuelve a entrar con la misma cuenta.
+  let reentrar = null;
+  try{ reentrar = sessionStorage.getItem("reentrar_dni"); sessionStorage.removeItem("reentrar_dni"); }catch(e){}
+  if(reentrar){
+    const c = leerCuentas().find(x => x.dni === reentrar);
+    if(c && c.token){ cuentaElegidaDni = c.dni; ingresarConCuentaGuardada(); return; }
+  }
   // Quien venía de una versión anterior (sesión abierta) queda como cuenta guardada.
   const anterior = localStorage.getItem("sesion_activa");
   if(anterior){

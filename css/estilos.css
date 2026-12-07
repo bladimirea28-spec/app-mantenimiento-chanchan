@@ -580,7 +580,10 @@
     background:radial-gradient(120% 70% at 50% 42%,#14402B 0%,#0A1F14 55%,#030B06 100%);
     animation:splash-fuera .35s ease 9s forwards;}   /* respaldo: nunca se queda pegada */
   #splash > *{position:absolute;}
-  #splash .pieza{left:50%;top:42%;width:min(74vw,330px);transform:translate(-50%,-50%);overflow:visible;will-change:transform,opacity;}
+  #splash .pieza{left:50%;top:42%;width:min(74vw,330px);aspect-ratio:1;transform:translate(-50%,-50%);will-change:transform,opacity;}
+  /* Cada capa es su propio <svg>: su opacidad la anima la tarjeta de video. */
+  #splash .capa{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+  #splash .plano,#splash .tramo,#splash .relleno,#splash .anillo-flash{will-change:opacity;}
   #splash .c-neon{stroke:var(--neon);} #splash .c-neon2{stroke:var(--neon-2);} #splash .c-tenue{stroke:var(--tenue);} #splash .c-grid{stroke:var(--grid);}
   #splash .dib{stroke-dasharray:1;stroke-dashoffset:1;}
   #splash .plano,#splash .tramo,#splash .relleno,#splash .anillo-flash{opacity:0;}
@@ -591,6 +594,7 @@
   #splash .pct{left:50%;top:42%;transform:translate(-50%,-50%);z-index:2;width:min(30vw,130px);height:min(15vw,66px);pointer-events:none;}
   #splash .pct span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:calc(var(--s,1) * 17px);
     text-shadow:0 0 6px var(--f3),0 0 3px var(--f3);opacity:0;font-variant-numeric:tabular-nums;}
+  #splash.pct-lienzo .pct{display:none;}
   #splash .lista{left:0;right:0;top:64%;z-index:4;display:flex;flex-direction:column;align-items:center;gap:7px;}
   #splash .item{width:min(60vw,260px);display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;letter-spacing:.16em;color:#E3ECE7;opacity:0;}
   #splash .item .ok{color:var(--neon-2);letter-spacing:.06em;}
@@ -737,8 +741,12 @@
   .luces-navidad .cable{position:absolute;left:0;top:0;width:100%;height:40px;}
   .foco-navidad{position:absolute;width:12px;height:20px;transform-origin:50% 0;}
   .foco-navidad svg{position:absolute;left:-12px;top:0;width:36px;height:38px;overflow:visible;}
-  .foco-navidad .halo{animation:foco-halo var(--d) ease-in-out infinite;animation-delay:var(--r);}
-  .foco-navidad .vidrio{animation:foco-vidrio var(--d) ease-in-out infinite;animation-delay:var(--r);}
-  @keyframes foco-halo{0%,100%{opacity:.85;}45%{opacity:.25;}55%{opacity:.3;}}
-  @keyframes foco-vidrio{0%,100%{opacity:1;}45%{opacity:.62;}55%{opacity:.66;}}
+  /* Brillo y titileo en capas HTML con solo opacidad (los mueve la tarjeta de video). */
+  .foco-navidad i{position:absolute;display:block;pointer-events:none;will-change:opacity;animation:var(--d) ease-in-out var(--r) infinite;}
+  .foco-navidad .halo-foco{left:-9px;top:.5px;width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(closest-side,var(--c),transparent);animation-name:foco-halo;}
+  .foco-navidad .apaga-foco{left:1px;top:7.5px;width:10px;height:14.5px;border-radius:50% 50% 50% 50% / 42% 42% 58% 58%;
+    background:#0B1A10;opacity:0;animation-name:foco-apaga;}
+  @keyframes foco-halo{0%,100%{opacity:.64;}45%{opacity:.19;}55%{opacity:.22;}}
+  @keyframes foco-apaga{0%,100%{opacity:0;}45%{opacity:.38;}55%{opacity:.34;}}
   @media (prefers-reduced-motion: reduce){ .nieve-navidad{display:none;} }

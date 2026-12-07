@@ -141,6 +141,17 @@ js/excel-control.js   → Llena la plantilla (REGISTRO, EQUIPOS, CONSULTA,
 - 2026-11-06 (v25): se quitó el módulo de solicitudes; checklists del admin por
   semana/mes con gráfico de observaciones; Excel por apartado; intro
   "Diagnóstico" fluida; ingreso con cuentas guardadas y tope de 3 celulares.
+- 2026-12-07 (v29, solo app): fluidez. Intro: cada capa del engranaje que
+  aparece es su propio `<svg>` (opacidad animada por la tarjeta de video),
+  arranca tras el primer cuadro pintado, el % 0→100 sube parejo dibujado en el
+  lienzo del Worker, y final quieto 1 s. index.html ya no tiene `<script src>`
+  de la app: un cargador los precarga y los ejecuta (en orden) cuando la intro
+  avisa `entradaDibujada` (0,7 s) — respaldo a los 1,5 s. Luces navideñas:
+  brillo/titileo en capas HTML (antes se redibujaban 30 SVG en cada cuadro).
+  sw.js: íconos y librerías CDN en `CACHE_FIJOS` (no se bajan en cada
+  versión). Versión nueva: ya no recarga delante del usuario; se cambia al
+  salir de la app (visibilitychange) sin intro (`sin_intro`) y vuelve a entrar
+  con la misma cuenta (`reentrar_dni`).
 - 2026-12-07 (v28, solo app): celular liviano — al enviarse un registro se
   quitan sus fotos base64 del celular (quedan en Drive; se guarda `fotos_n`
   para el 📷), y una vez por celular se limpian los ya enviados

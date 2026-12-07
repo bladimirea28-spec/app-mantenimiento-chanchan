@@ -62,18 +62,32 @@ window.addEventListener("offline", actualizarEstadoConexion);
     ocultarCargando();   // la app ya se puede usar; lo de abajo va por detrás
     ocultarSplash();
     if("serviceWorker" in navigator){
-      // Cuando se instala una versión nueva, la app se recarga una vez sola
-      // para usarla de inmediato (solo si ya había una versión anterior).
+      // Versión nueva instalada: nunca se recarga delante del usuario (eso
+      // repetía la intro en pleno uso). Se cambia sola cuando sale de la app
+      // (pasa a otra app o apaga la pantalla) sin un formulario a medias, y al
+      // volver ya está la versión nueva, sin intro. Si no sale, la próxima vez
+      // que abra la app ya entra con la nueva.
       const habiaVersion = !!navigator.serviceWorker.controller;
-      let recargado = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if(!habiaVersion || recargado) return;
-        recargado = true;
-        // Si está llenando un formulario, se espera a que vuelva al inicio.
+      let pendiente = false;
+      const recargarSiSeFue = () => {
+        if(!pendiente || document.visibilityState !== "hidden") return;
         const activa = document.querySelector(".pantalla.activa");
-        if(activa && esPantallaFormulario(activa.id)) window.__recargarAlVolver = true;
-        else location.reload();
+        if(activa && esPantallaFormulario(activa.id)) return;
+        pendiente = false;
+        try{
+          sessionStorage.setItem("sin_intro", "1");
+          // Si estaba adentro, al volver entra directo con la misma cuenta.
+          const s = JSON.parse(localStorage.getItem("sesion_activa") || "null");
+          if(s && s.dni) sessionStorage.setItem("reentrar_dni", s.dni);
+        }catch(e){}
+        location.reload();
+      };
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if(!habiaVersion) return;
+        pendiente = true;
+        recargarSiSeFue();
       });
+      document.addEventListener("visibilitychange", recargarSiSeFue);
       try{ await navigator.serviceWorker.register("sw.js"); }
       catch(e){ console.log("No se pudo registrar el service worker (normal si se abre como archivo local):", e); }
     }

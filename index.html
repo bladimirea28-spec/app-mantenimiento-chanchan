@@ -1397,23 +1397,31 @@
 <!-- La librería de Excel, el lector de plantillas, el catálogo de materiales
      y los planes de mantenimiento se cargan solo cuando se usan (ver
      "CARGA BAJO DEMANDA" en js/config.js). -->
-<script src="datos/equipos.js"></script>
-<script src="datos/checklists.js"></script>
-<script src="js/config.js"></script>
-<script src="js/movimiento.js"></script>
-<script src="js/almacenamiento.js"></script>
-<script src="js/navegacion-login.js"></script>
-<script src="js/actividades.js"></script>
-<script src="js/fallas.js"></script>
-<script src="js/requerimientos.js"></script>
-<script src="js/checklists.js"></script>
-<script src="js/control-mantenimiento.js"></script>
-<script src="js/qr-equipos.js"></script>
-<script src="js/excel-control.js"></script>
-<script src="js/dashboard-control.js"></script>
-<script src="js/sincronizacion.js"></script>
-<script src="js/admin.js"></script>
-<script src="js/exportar-excel.js"></script>
-<script src="js/inicio.js"></script>
+<!-- La app se descarga ya (en paralelo, sin frenar nada) pero se ejecuta recién
+     cuando la intro terminó de dibujar el engranaje: así la animación corre
+     fluida aunque el celular sea lento. Se ejecutan en este mismo orden. -->
+<script>
+(function(){
+  var lista = ["datos/equipos.js", "datos/checklists.js", "js/config.js", "js/movimiento.js",
+    "js/almacenamiento.js", "js/navegacion-login.js", "js/actividades.js", "js/fallas.js",
+    "js/requerimientos.js", "js/checklists.js", "js/control-mantenimiento.js", "js/qr-equipos.js",
+    "js/excel-control.js", "js/dashboard-control.js", "js/sincronizacion.js", "js/admin.js",
+    "js/exportar-excel.js", "js/inicio.js"];
+  lista.forEach(function(s){
+    var l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = s;
+    document.head.appendChild(l);
+  });
+  function cargar(){
+    lista.forEach(function(s){
+      var e = document.createElement("script"); e.src = s; e.async = false;
+      document.body.appendChild(e);
+    });
+  }
+  var hecho = false;
+  function una(){ if(!hecho){ hecho = true; cargar(); } }
+  (window.entradaDibujada || Promise.resolve()).then(una);
+  setTimeout(una, 1500);   // respaldo: la app carga igual aunque la intro falle
+})();
+</script>
 </body>
 </html>

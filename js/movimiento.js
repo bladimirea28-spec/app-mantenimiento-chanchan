@@ -122,15 +122,17 @@ function decorarNavidad(){
   for(let i = 0; i < FOCOS; i++){
     const x = (i + 0.5) / FOCOS, c = COLORES[i % COLORES.length], id = "fn" + i;
     const angulo = Math.atan(pendienteEn(x)) * 180 / Math.PI * 0.35 + ((i % 3) - 1) * 6;
-    focos += `<div class="foco-navidad" style="left:${(x * 100).toFixed(2)}%;top:${(alturaEn(x) - 1).toFixed(1)}px;transform:rotate(${angulo.toFixed(1)}deg);--d:${(2.2 + ((i * 7) % 11) / 5).toFixed(1)}s;--r:${-((i * 1.3) % 4).toFixed(1)}s">
+    // El brillo y el titileo son capas HTML (solo opacidad): las anima la
+    // tarjeta de video, no el procesador (antes se redibujaban en cada cuadro).
+    focos += `<div class="foco-navidad" style="left:${(x * 100).toFixed(2)}%;top:${(alturaEn(x) - 1).toFixed(1)}px;transform:rotate(${angulo.toFixed(1)}deg);--d:${(2.2 + ((i * 7) % 11) / 5).toFixed(1)}s;--r:${-((i * 1.3) % 4).toFixed(1)}s;--c:${c[0]}">
+      <i class="halo-foco"></i>
       <svg viewBox="-12 -2 36 38"><defs>
-        <radialGradient id="${id}h"><stop offset="0" stop-color="${c[0]}" stop-opacity=".75"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></radialGradient>
         <radialGradient id="${id}v" cx=".36" cy=".38" r=".72"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient>
       </defs>
-      <circle class="halo" cx="6" cy="13.5" r="15" fill="url(#${id}h)"/>
       <rect x="3.4" y="0" width="5.2" height="6" rx="1.2" fill="#0F2A17"/><rect x="3.4" y="1.6" width="5.2" height="0.8" fill="#24502F"/>
-      <path class="vidrio" d="M6 5.5 C10.8 5.8 12 10.5 11 14.5 C10.1 18 8.2 20 6 20 C3.8 20 1.9 18 1 14.5 C0 10.5 1.2 5.8 6 5.5 Z" fill="url(#${id}v)"/>
-      <ellipse cx="4.2" cy="10.5" rx="1.3" ry="2.4" fill="#fff" opacity=".55" transform="rotate(25 4.2 10.5)"/></svg></div>`;
+      <path d="M6 5.5 C10.8 5.8 12 10.5 11 14.5 C10.1 18 8.2 20 6 20 C3.8 20 1.9 18 1 14.5 C0 10.5 1.2 5.8 6 5.5 Z" fill="url(#${id}v)"/>
+      <ellipse cx="4.2" cy="10.5" rx="1.3" ry="2.4" fill="#fff" opacity=".55" transform="rotate(25 4.2 10.5)"/></svg>
+      <i class="apaga-foco"></i></div>`;
   }
   placa.insertAdjacentHTML("beforeend", `<div class="luces-navidad" aria-hidden="true">
     <svg class="cable" viewBox="0 0 ${ANCHO} 40" preserveAspectRatio="none"><path d="${cable}" fill="none" stroke="#0B2212" stroke-width="1.6" vector-effect="non-scaling-stroke"/><path d="${cable2}" fill="none" stroke="#2C5E38" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>
