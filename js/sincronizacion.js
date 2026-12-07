@@ -58,50 +58,43 @@ async function sincronizarTodoUnaVez(opciones){
   }
   mostrarToast(automatico ? "Enviando registros pendientes..." : "Sincronizando...", true);
 
-  const acts = (await leerStore("actividades")).filter(r=>!r.sincronizado);
-  const falls = (await leerStore("fallas")).filter(r=>!r.sincronizado);
-  const reqs = (await leerStore("requerimientos")).filter(r=>!r.sincronizado);
-  let exitos = 0, fallos = 0;
-
+  let exitos = 0, fallos = 0, sinRed = false;
+  const correlativosNuevos = [];
   // El número definitivo de OT / falla lo asigna el servidor (es único para
   // todos los celulares); el del celular era solo provisional.
-  for(const r of acts){
-    const res = await enviarRegistro(url, "actividad", r);
-    if(res.sesion_invalida){ manejarSesionVencida(); return; }
-    if(res.ok){ r.sincronizado = true; if(res.id_ot) r.id_ot = res.id_ot; await guardarEnStore("actividades", r); exitos++; } else fallos++;
-  }
-  for(const r of falls){
-    const res = await enviarRegistro(url, "falla", r);
-    if(res.sesion_invalida){ manejarSesionVencida(); return; }
-    if(res.ok){ r.sincronizado = true; if(res.id_falla) r.id_falla = res.id_falla; await guardarEnStore("fallas", r); exitos++; } else fallos++;
-  }
-  const correlativosNuevos = [];
-  for(const r of reqs){
-    const res = await enviarRegistro(url, "requerimiento", r);
-    if(res.sesion_invalida){ manejarSesionVencida(); return; }
-    if(res.ok){
-      r.sincronizado = true;
-      if(res.correlativo){ r.correlativo = res.correlativo; correlativosNuevos.push(res.correlativo); }
-      await guardarEnStore("requerimientos", r);
-      exitos++;
-    } else fallos++;
-  }
-
-  const chks = (await leerStore("checklists")).filter(r=>!r.sincronizado);
-  for(const r of chks){
-    const res = await enviarRegistro(url, "checklist", r);
-    if(res.sesion_invalida){ manejarSesionVencida(); return; }
-    if(res.ok){ r.sincronizado = true; await guardarEnStore("checklists", r); exitos++; } else fallos++;
-  }
-  const mtos = (await leerStore("mantenimientos")).filter(r=>!r.sincronizado);
-  for(const r of mtos){
-    const res = await enviarRegistro(url, "mantenimiento", r);
-    if(res.sesion_invalida){ manejarSesionVencida(); return; }
-    if(res.ok){ r.sincronizado = true; if(res.id_ot) r.n_ot = res.id_ot; await guardarEnStore("mantenimientos", r); exitos++; } else fallos++;
+  const TIPOS = [
+    { store:"actividades", tipo:"actividad", alGuardar:(r, res) => { if(res.id_ot) r.id_ot = res.id_ot; } },
+    { store:"fallas", tipo:"falla", alGuardar:(r, res) => { if(res.id_falla) r.id_falla = res.id_falla; } },
+    { store:"requerimientos", tipo:"requerimiento", alGuardar:(r, res) => {
+        if(res.correlativo){ r.correlativo = res.correlativo; correlativosNuevos.push(res.correlativo); } } },
+    { store:"checklists", tipo:"checklist", alGuardar:() => {} },
+    { store:"mantenimientos", tipo:"mantenimiento", alGuardar:(r, res) => { if(res.id_ot) r.n_ot = res.id_ot; } }
+  ];
+  for(const t of TIPOS){
+    if(sinRed) break;
+    const pendientes = (await leerStore(t.store)).filter(r => !r.sincronizado).reverse();   // el más antiguo primero
+    for(const r of pendientes){
+      const res = await enviarRegistro(url, t.tipo, r);
+      if(res.sesion_invalida){ manejarSesionVencida(); return; }
+      if(res.ok){
+        r.sincronizado = true;
+        t.alGuardar(r, res);
+        aligerarRegistro(r);   // las fotos ya están en Drive
+        await guardarEnStore(t.store, r);
+        exitos++;
+      }else if(res.sin_red){
+        // Se cayó la señal o Google no contesta: no tiene sentido seguir
+        // esperando con cada registro. Lo que falta queda para el próximo intento.
+        sinRed = true; break;
+      }else fallos++;
+    }
   }
 
-  let mensajeFinal = fallos===0 ? `${exitos} registro(s) sincronizado(s)${automatico ? " automáticamente" : ""}` : `${exitos} listo(s), ${fallos} con error`;
+  let mensajeFinal = sinRed
+    ? `${exitos} enviado(s). Se cortó la conexión: lo demás se envía solo cuando vuelva la señal.`
+    : (fallos===0 ? `${exitos} registro(s) sincronizado(s)${automatico ? " automáticamente" : ""}` : `${exitos} listo(s), ${fallos} con error`);
   if(correlativosNuevos.length){ mensajeFinal += ` (${correlativosNuevos.join(", ")})`; }
+  if(sinRed){ mostrarToast(mensajeFinal, false); actualizarTextoPendientes(); if(exitos > 0) actualizarAlertaMantenimiento(true); return; }
   mostrarToast(mensajeFinal, fallos===0);
   actualizarTextoPendientes();
   if(exitos > 0) actualizarAlertaMantenimiento(true);
@@ -211,16 +204,17 @@ async function limpiarCopiasBorradas(forzar){
 
 async function enviarRegistro(url, tipo, registro){
   try{
-    const resp = await fetch(url, {
+    const resp = await fetchConTiempo(url, {
       method: "POST",
       headers: {"Content-Type":"text/plain;charset=utf-8"}, // evita preflight CORS en Apps Script
       body: JSON.stringify({ tipo, registro, token: tokenSesion() })
-    });
+    }, TIEMPO_ENVIO_MS);
     const data = await resp.json();
     return data || { ok:false };
   }catch(err){
     console.error("Error sincronizando:", err);
-    return { ok:false };
+    // Sin respuesta (sin señal o tiempo agotado) ≠ el servidor rechazó el registro.
+    return { ok:false, sin_red:true };
   }
 }
 

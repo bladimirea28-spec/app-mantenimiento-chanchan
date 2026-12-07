@@ -12,6 +12,62 @@
    El admin puede cambiarlo por unidad en "Punto de partida". */
 const AVISO_POR_CONTROL = { KM:100, HR:15, MESES:15 };
 const UNIDAD_CONTROL = { KM:"km", HR:"h", MESES:"días" };   // para "faltan …"
+
+/* ---------- Unidades con ajuste propio ----------
+   Cambian lo que dice el Excel de control (datos/planes-mantenimiento.js es
+   generado: no se edita a mano, el ajuste se aplica aquí al cargarlo).
+   04105 (cuatrimoto Honda N°3): tiene horómetro, no km. PM cada 100 h,
+   aviso faltando 20 h, y su horómetro VUELVE A 0 en cada mantenimiento
+   (reinicia): las horas que lleva = lo que marca hoy, desde el último PM.
+   Mismo ciclo de PM y materiales que su plan por km, con nombres en horas. */
+const AJUSTES_UNIDAD = {
+  "04105": { control:"HR", intervalo:100, aviso:20, reinicia:true }
+};
+function unidadReinicia(codigo){ return !!(AJUSTES_UNIDAD[String(codigo)] || {}).reinicia; }
+
+let _ajustesAplicados = false;
+function aplicarAjustesUnidades(){
+  if(_ajustesAplicados || typeof EQUIPOS_MTTO === "undefined" || typeof PLANES_MTTO === "undefined") return;
+  _ajustesAplicados = true;
+  Object.keys(AJUSTES_UNIDAD).forEach(codigo => {
+    const eq = EQUIPOS_MTTO.find(e => e.codigo === codigo);
+    if(!eq) return;
+    const a = AJUSTES_UNIDAD[codigo];
+    const original = PLANES_MTTO[eq.plan];
+    if(a.control === "HR" && eq.control !== "HR" && original){
+      const nombre = `${eq.plan} (HORÓMETRO ${a.intervalo} H)`;
+      if(!PLANES_MTTO[nombre]){
+        PLANES_MTTO[nombre] = Object.assign({}, original, {
+          // "mantenimiento" sigue siendo el nombre original: con eso se buscan
+          // materiales e inspección, y se reconocen los PM ya registrados.
+          ciclo: original.ciclo.map((c, i) => ({ orden:c.orden, paso:`PM${i + 1} - ${a.intervalo} H`, lectura:a.intervalo,
+            mantenimiento:c.mantenimiento, alias:c.paso }))
+        });
+      }
+      eq.plan = nombre;
+    }
+    Object.assign(eq, { control:a.control || eq.control, intervalo:a.intervalo || eq.intervalo, aviso:a.aviso, reinicia:!!a.reinicia });
+  });
+  _equiposControl = null;
+}
+
+/* Horómetro que vuelve a 0 en cada PM: la lectura actual es la mayor de las
+   tomadas en los días DESPUÉS del último preventivo (si aún no hay ninguna,
+   0 h). Las de antes del PM, la del propio PM y las del mismo día no cuentan
+   (un checklist de esa mañana todavía marcaba las horas viejas). */
+function lecturaTrasReinicio(codigo, mantenimientos, candidatas){
+  const pms = ordenarMantenimientos(mantenimientos.filter(m => m.codigo === codigo && m.tipo === "Preventivo"));
+  const ultimo = pms[pms.length - 1];
+  if(!ultimo) return null;
+  const fPm = fechaDesdePE(ultimo.fecha);
+  let mejor = null;
+  candidatas.forEach(c => {
+    const n = Number(c.lectura), f = fechaDesdePE(c.fecha);
+    if(c.lectura === "" || c.lectura == null || isNaN(n) || !f || !fPm || f <= fPm) return;
+    if(!mejor || n > mejor.lectura) mejor = { lectura:n, fecha:c.fecha, origen:c.origen || "Checklist" };
+  });
+  return mejor || { lectura:0, fecha:ultimo.fecha, origen:"Horómetro en 0 tras el PM" };
+}
 const UNIDAD_INTERVALO = { KM:"km", HR:"h", MESES:"meses" }; // para "cada …"
 
 /* Un solo paquete de datos para la ficha de cada equipo y el dashboard:
@@ -77,7 +133,7 @@ function equiposControl(){
 }
 /* ¿Lleva km u horómetro obligatorio? Solo las unidades con plan por km/horas. */
 function usaLectura(eq){ return eq.control === "KM" || eq.control === "HR"; }
-function pasoDelCiclo(plan, pm){ return (plan.ciclo || []).findIndex(c => c.paso === pm || c.mantenimiento === pm); }
+function pasoDelCiclo(plan, pm){ return (plan.ciclo || []).findIndex(c => c.paso === pm || c.mantenimiento === pm || c.alias === pm); }
 
 /* ---------- Datos: servidor + lo guardado en el celular ---------- */
 function mantenimientoDesdeServidor(f){
@@ -118,6 +174,7 @@ async function armarControlDatos(resp){
   controlDatos = deServidor || { parametros:[], mantenimientos:[], lecturas:{}, actualizado:null };
   controlDatos.fallas = controlDatos.fallas || [];
   controlDatos.checklists = (controlDatos.checklists || []).slice();
+  const lecturasServidor = Object.assign({}, controlDatos.lecturas || {});
 
   // Lo que todavía no llegó al servidor también cuenta. Lo que ya se envió
   // lo trae el servidor (así, si un admin borró un registro, este celular no
@@ -143,6 +200,15 @@ async function armarControlDatos(resp){
     });
   });
   controlDatos.mantenimientos.forEach(m => { if(m.lectura !== "" && m.lectura != null) anotar(m.codigo, m.lectura, m.fecha, "Mantenimiento"); });
+  // Horómetros que vuelven a 0 en cada PM: no vale "la mayor lectura".
+  Object.keys(AJUSTES_UNIDAD).filter(unidadReinicia).forEach(cod => {
+    const srv = lecturasServidor[cod];
+    const candidatas = controlDatos.checklists.filter(c => String(c.equipo_clave || c.equipo_codigo) === cod)
+      .map(c => ({ lectura:c.lectura, fecha:c.fecha, origen:"Checklist" }));
+    if(srv && srv.origen !== "Mantenimiento") candidatas.push(srv);
+    const l = lecturaTrasReinicio(cod, controlDatos.mantenimientos, candidatas);
+    if(l) controlDatos.lecturas[cod] = l;
+  });
   return controlDatos;
 }
 
@@ -162,7 +228,8 @@ function estadoUnidad(eq, datos){
   const preventivos = delEquipo.filter(m => m.tipo === "Preventivo");
   const ultimo = preventivos[preventivos.length - 1];
   const lect = d.lecturas[eq.codigo] || null;
-  const aviso = params && params.AVISO !== "" && params.AVISO != null ? Number(params.AVISO) : AVISO_POR_CONTROL[eq.control];
+  const aviso = params && params.AVISO !== "" && params.AVISO != null ? Number(params.AVISO)
+    : (eq.aviso != null ? Number(eq.aviso) : AVISO_POR_CONTROL[eq.control]);
   if(eq.sinPlan){
     // Sin plan de PM: solo su historial (sin "le toca" ni vencidos).
     return { eq, plan, params:null, ultimo:delEquipo[delEquipo.length - 1], base:null, lect, aviso:0, historial:delEquipo,
@@ -171,7 +238,9 @@ function estadoUnidad(eq, datos){
 
   let base = null;
   if(ultimo){
-    base = { pm:ultimo.pm, lectura:Number(ultimo.lectura) || 0, fecha:fechaDesdePE(ultimo.fecha), origen:"Registrado en la app" };
+    // Horómetro que vuelve a 0 en el PM: el siguiente toca a las "intervalo" horas.
+    base = { pm:ultimo.pm, lectura: eq.reinicia ? 0 : (Number(ultimo.lectura) || 0), fecha:fechaDesdePE(ultimo.fecha),
+      origen: eq.reinicia ? "Horómetro en 0 tras el PM" : "Registrado en la app" };
   }else if(params && params.ULTIMO_PM){
     const ninguno = params.ULTIMO_PM === "NINGUNO";
     let lecturaBase = Number(ninguno ? params.LECTURA_INICIAL : params.LECTURA_ULTIMO_PM) || 0;
@@ -296,8 +365,17 @@ async function datosDeUnaUnidad(codigo, alActualizar, refrescar){
   // manda la hoja: si un admin corrige un km mal escrito (ej. 237,334 en vez
   // de 23,734), la copia vieja del celular ya no se usa. Tras sincronizar se
   // pide de nuevo al servidor (refrescar), así no queda un dato atrasado.
-  (await leerStore("checklists")).filter(c => c.equipo_clave === codigo && nuevo(c)).forEach(c => anotar(c.lectura, c.fecha));
+  const srv = d.lecturas[codigo];
+  const locales = (await leerStore("checklists")).filter(c => c.equipo_clave === codigo && nuevo(c));
+  locales.forEach(c => anotar(c.lectura, c.fecha));
   d.mantenimientos.forEach(m => anotar(m.lectura, m.fecha));
+  if(unidadReinicia(codigo)){
+    // Horómetro que vuelve a 0 en cada PM (ver lecturaTrasReinicio).
+    const candidatas = locales.map(c => ({ lectura:c.lectura, fecha:c.fecha, origen:"Checklist" }));
+    if(srv && srv.origen !== "Mantenimiento") candidatas.push(srv);
+    const l = lecturaTrasReinicio(codigo, d.mantenimientos, candidatas);
+    if(l) d.lecturas[codigo] = l;
+  }
   return d;
 }
 
@@ -1208,7 +1286,7 @@ function lecturaMantenimientoConfirmada(eq, lectura, fechaIso){
   const lect = controlDatos.lecturas[eq.codigo];
   const u = UNIDAD_CONTROL[eq.control];
   const avisos = [];
-  if(ultMto && lectura < Number(ultMto.lectura)){
+  if(ultMto && !eq.reinicia && lectura < Number(ultMto.lectura)){
     avisos.push(`Es <b>menor</b> que el mantenimiento anterior (${esc(ultMto.pm || "Correctivo")} a ${miles(ultMto.lectura)} ${u}, ${esc(ultMto.fecha)}).`);
   }
   const ref = lect ? Number(lect.lectura) : (ultMto ? Number(ultMto.lectura) : null);

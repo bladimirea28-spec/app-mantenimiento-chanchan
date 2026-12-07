@@ -185,7 +185,7 @@ async function renderListaFallas(){
         <span class="badge ${claseEstadoFalla(r.estado)}">${esc(r.estado||'Abierta')}</span>
       </div>
       <div class="desc">${esc(r.descripcion)}</div>
-      <div class="meta">${esc(r.id_falla)} · ${esc(r.area)} · ${esc(r.turno)}${r.tipo_atencion?' · '+esc(r.tipo_atencion):''} · ${esc(r.fecha)}${r.fotos&&r.fotos.length?' · 📷 '+r.fotos.length:''}</div>
+      <div class="meta">${esc(r.id_falla)} · ${esc(r.area)} · ${esc(r.turno)}${r.tipo_atencion?' · '+esc(r.tipo_atencion):''} · ${esc(r.fecha)}${cantidadFotos(r)?' · 📷 '+cantidadFotos(r):''}</div>
     </div>
   `).join("");
 }

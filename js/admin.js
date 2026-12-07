@@ -1033,6 +1033,7 @@ function verDetalleChecklistAdmin(id){
     <div class="modal-fila"><b>${esc(p ? p.lectura.etiqueta : "Horómetro / km")}</b>${esc(c.lectura)} ${esc(c.lectura_unidad)}</div>
     ${c.turno ? `<div class="modal-fila"><b>Turno</b>${esc(c.turno)}</div>` : ""}
     ${c.tractor ? `<div class="modal-fila"><b>Tractor</b>${esc(c.tractor)}</div>` : ""}
+    ${p && p.pideCombustible ? `<div class="modal-fila"><b>⛽ ¿Abasteció combustible?</b>${esc(textoCombustible(c))}</div>` : ""}
     <div class="modal-fila"><b>Responsable</b>${esc(c.usuario || "—")} · DNI ${esc(c.dni || "—")}</div>
     <div class="modal-fila"><b>🕒 Registrado (hora real)</b>${esc(momentoChecklist(c))}${c.recibido && c.registrado && c.recibido !== c.registrado ? ` · llegó al servidor: ${esc(c.recibido)}` : ""}</div>
     <div class="modal-fila"><b>¿Se puede utilizar?</b>${esc(c.puede_utilizar)}</div>

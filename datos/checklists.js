@@ -13,7 +13,9 @@
    - lecturaPorEquipo (opcional): otra lectura para ciertos equipos del mismo
      checklist (ej. motores y generador van por horómetro, no por km).
    - icono y subtitulo: solo para mostrar el checklist más claro en la lista.
-   - pideTurno / pideTractor: campos extra del encabezado. */
+   - pideTurno / pideTractor: campos extra del encabezado.
+   - pideCombustible: antes de "¿Se puede utilizar?" pregunta "¿Abasteciste
+     combustible?" y, si dice SÍ, cuántos galones. */
 
 const NOMBRES_MARCAS = { C:"Conforme", NC:"No conforme", O:"Observado", NA:"No aplica" };
 
@@ -36,7 +38,9 @@ const CHECKLISTS = [
     filtroEquipos: /TRIMOTO|MOTOR ESTACIONARIO|GENERADOR/i,
     lectura: { tipo: "km", etiqueta: "Kilometraje", unidad: "km" },
     lecturaPorEquipo: [
-      { filtro: /MOTOR ESTACIONARIO|GENERADOR/i, lectura: { tipo: "horometro", etiqueta: "Horómetro", unidad: "h" } }
+      { filtro: /MOTOR ESTACIONARIO|GENERADOR/i, lectura: { tipo: "horometro", etiqueta: "Horómetro", unidad: "h" } },
+      // 04105 (cuatrimoto Honda N°3) tiene horómetro, no km.
+      { filtro: /^VL005\b/i, lectura: { tipo: "horometro", etiqueta: "Horómetro", unidad: "h" } }
     ],
     marcas: ["C", "NC", "O", "NA"],
     pideTurno: false,
@@ -76,6 +80,7 @@ const CHECKLISTS = [
     marcas: ["C", "NC", "O"],
     pideTurno: true,
     pideTractor: false,
+    pideCombustible: true,   // "¿Abasteciste combustible?" + galones
     secciones: [
       { nombre: "", items: [
         { texto: "Nivel de aceites", detalle: "Verificar el nivel de aceite de motor y aceite hidráulico" },

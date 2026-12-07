@@ -141,6 +141,24 @@ js/excel-control.js   → Llena la plantilla (REGISTRO, EQUIPOS, CONSULTA,
 - 2026-11-06 (v25): se quitó el módulo de solicitudes; checklists del admin por
   semana/mes con gráfico de observaciones; Excel por apartado; intro
   "Diagnóstico" fluida; ingreso con cuentas guardadas y tope de 3 celulares.
+- 2026-12-07 (v28, solo app): celular liviano — al enviarse un registro se
+  quitan sus fotos base64 del celular (quedan en Drive; se guarda `fotos_n`
+  para el 📷), y una vez por celular se limpian los ya enviados
+  (`aligerarRegistrosEnviados`). Conexión con tiempo límite (`fetchConTiempo`:
+  45 s consultas, 120 s envíos) y el envío se detiene al primer registro sin
+  respuesta (antes esperaba con cada uno). Se envía el más antiguo primero.
+  Navidad en el encabezado del inicio (`decorarNavidad` en js/movimiento.js +
+  "Navidad en el inicio" en estilos.css): gorrito en la esquina del logo,
+  focos que titilan y un poco de nieve. Se activa sola del 1 dic al 6 ene.
+  Cuatrimoto 04105 (Honda N°3) con horómetro (servidor v31): `AJUSTES_UNIDAD`
+  en js/control-mantenimiento.js (PM cada 100 h, aviso a 20 h, el horómetro
+  vuelve a 0 tras cada PM: cuenta la mayor lectura de checklists con fecha
+  posterior al último preventivo) y `UNIDADES_HOROMETRO_REINICIA` en
+  Codigo.gs. Su checklist pide horómetro (`lecturaPorEquipo` VL005). Se
+  corrigió en la hoja el PM del 04/12 (OTM-000010: 1000 KM → 100 H).
+  Tractor: "¿Abasteciste combustible?" + galones (`pideCombustible`), columnas
+  ABASTECIO y GALONES al final de CHECKLISTS y del Excel. Pendiente: la
+  plantilla Excel de control aún trata a 04105 por km.
 - 2026-10-14: seguridad en la app: textos limpiados con esc()/jsArg()/urlSegura()
   en todas las listas y en el panel admin (evita que un texto ejecute código),
   PIN guardado como SHA-256, sw.js v3 y sin cachear los POST al servidor.

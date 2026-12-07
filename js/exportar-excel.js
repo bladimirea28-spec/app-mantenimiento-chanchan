@@ -170,12 +170,13 @@ function tablasChecklists(lista){
   const cab = { nombre:"Checklists",
     columnas:[["ID_CHECKLIST","t"],["FECHA","f"],["DIA","t"],["SEMANA","t"],["MES_DE_LA_SEMANA","t"],["FORMATO","t"],["CODIGO_FORMATO","t"],
       ["EQUIPO_CODIGO","t"],["EQUIPO","t"],["EQUIPO_CLAVE","t"],["AREA","t"],["TURNO","t"],["TRACTOR","t"],["LECTURA","n"],["UNIDAD_LECTURA","t"],
-      ["NC","n"],["OBSERVADOS","n"],["PUEDE_UTILIZAR","t"],["OBSERVACIONES","t"],["OPERADOR","t"],["DNI","t"],["REGISTRADO","fh"],["FOTOS","t"]],
+      ["NC","n"],["OBSERVADOS","n"],["PUEDE_UTILIZAR","t"],["OBSERVACIONES","t"],["OPERADOR","t"],["DNI","t"],["REGISTRADO","fh"],["FOTOS","t"],
+      ["ABASTECIO_COMBUSTIBLE","t"],["GALONES","n"]],
     filas:lista.map(c => {
       const p = plantillaPorId(c.plantilla), m = marcasDeChecklist(c);
       return [c.id, c.fecha, c.dia, c.semana, mesDe(c), p ? p.nombre : c.plantilla, p ? p.codigo : "", c.equipo_codigo, c.equipo, c.equipo_clave,
         c.area, c.turno, c.tractor, c.lectura, c.lectura_unidad, m.nc, m.obs, c.puede_utilizar, c.observaciones, c.usuario, c.dni,
-        c.registrado, listaDeFotos(c.fotos)];
+        c.registrado, listaDeFotos(c.fotos), c.abastecio || "", c.galones === "" || c.galones == null ? "" : Number(c.galones)];
     }) };
   const puntos = { nombre:"Checklist_Puntos",
     columnas:[["ID_CHECKLIST","t"],["FECHA","f"],["EQUIPO_CLAVE","t"],["EQUIPO","t"],["FORMATO","t"],["SECCION","t"],["PUNTO","t"],["MARCA","t"],["OBSERVACION","t"]],

@@ -67,6 +67,41 @@ function borrarRespuestasGuardadas(){
   try{ db.transaction("respuestas","readwrite").objectStore("respuestas").clear(); }catch(e){}
 }
 
+/* ============ CELULAR LIVIANO ============
+   Las fotos van en el registro como texto (base64, ~300 KB cada una). Una
+   vez enviado, ya están en Drive y en la hoja: guardarlas también en el
+   celular solo lo llenaba y ponía lenta la app (se leen todas cada minuto
+   para contar pendientes). Por eso, al enviarse, se quitan y queda solo
+   cuántas eran (fotos_n). Lo pendiente de enviar nunca se toca. */
+function aligerarRegistro(r){
+  if(!r || !r.sincronizado) return false;
+  let cambio = false;
+  if(Array.isArray(r.fotos) && r.fotos.some(f => String(f).startsWith("data:"))){
+    r.fotos_n = r.fotos.length;
+    r.fotos = [];
+    cambio = true;
+  }
+  if(Array.isArray(r.items)) r.items.forEach(it => {
+    if(it && typeof it.foto === "string" && it.foto.startsWith("data:")){ it.foto = null; it.tenia_foto = true; cambio = true; }
+  });
+  return cambio;
+}
+function cantidadFotos(r){
+  return (r && (r.fotos_n || (Array.isArray(r.fotos) ? r.fotos.length : 0))) || 0;
+}
+/* Una sola vez por celular: aligera lo que ya se había enviado antes de v28. */
+async function aligerarRegistrosEnviados(){
+  if(localStorage.getItem("fotos_aligeradas") === "1") return;
+  let n = 0;
+  for(const store of ["actividades", "fallas", "requerimientos", "checklists", "mantenimientos"]){
+    for(const r of await leerStore(store)){
+      if(aligerarRegistro(r)){ await guardarEnStore(store, r); n++; }
+    }
+  }
+  localStorage.setItem("fotos_aligeradas", "1");
+  if(n) console.log("Fotos ya enviadas quitadas del celular en " + n + " registro(s).");
+}
+
 function leerStore(store){
   return new Promise((resolve,reject)=>{
     const tx = db.transaction(store,"readonly");

@@ -77,6 +77,22 @@ function tokenSesion(){
   catch(e){ return ""; }
 }
 
+/* fetch con tiempo límite: si Google no contesta en `ms`, se corta (antes
+   podía quedarse esperando varios minutos con la tuerquita o con el envío
+   trabado). Si el servidor sí alcanzó a guardar, al reenviar no se duplica
+   (la hoja revisa el ID_UNICO de cada registro). */
+async function fetchConTiempo(url, opciones, ms){
+  const ctrl = window.AbortController ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try{
+    return await fetch(url, Object.assign({}, opciones, ctrl ? { signal:ctrl.signal } : {}));
+  }finally{
+    clearTimeout(timer);
+  }
+}
+const TIEMPO_CONSULTA_MS = 45000;   // consultas y acciones normales
+const TIEMPO_ENVIO_MS = 120000;     // registros con fotos (se suben a Drive)
+
 /* Envía una acción al Apps Script (login, autoregistro, cupos, listado, etc.)
    Devuelve siempre un objeto con al menos {ok:boolean, mensaje}.
    Si el servidor dice que la sesión ya no vale, vuelve a la pantalla de
@@ -94,11 +110,11 @@ async function llamarServidor(payload, opciones){
   }
   if(!silencioso) mostrarCargando();
   try{
-    const resp = await fetch(url, {
+    const resp = await fetchConTiempo(url, {
       method:"POST",
       headers:{"Content-Type":"text/plain;charset=utf-8"},
       body: JSON.stringify(Object.assign({ token: tokenSesion() }, payload))
-    });
+    }, TIEMPO_CONSULTA_MS);
     const data = await resp.json();
     if(data && data.sesion_invalida) manejarSesionVencida();
     // Un cambio hecho por el usuario deja viejas las consultas guardadas.
@@ -106,7 +122,9 @@ async function llamarServidor(payload, opciones){
     return data;
   }catch(err){
     console.error("Error llamando al servidor:", err);
-    return {ok:false, mensaje:"No se pudo conectar. Revisa tu internet e intenta de nuevo."};
+    return {ok:false, mensaje: err && err.name === "AbortError"
+      ? "Google tardó demasiado en responder. Intenta de nuevo en un momento."
+      : "No se pudo conectar. Revisa tu internet e intenta de nuevo."};
   }finally{
     if(!silencioso) ocultarCargando();
   }
@@ -252,7 +270,11 @@ function cargarScript(src){
 function asegurarXLSX(){ return typeof XLSX !== "undefined" ? Promise.resolve() : cargarScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"); }
 function asegurarJSZip(){ return typeof JSZip !== "undefined" ? Promise.resolve() : cargarScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"); }
 function asegurarMateriales(){ return typeof CATALOGO_MATERIALES !== "undefined" ? Promise.resolve() : cargarScript("datos/materiales.js"); }
-function asegurarPlanesMtto(){ return typeof EQUIPOS_MTTO !== "undefined" ? Promise.resolve() : cargarScript("datos/planes-mantenimiento.js"); }
+function asegurarPlanesMtto(){
+  const listo = typeof EQUIPOS_MTTO !== "undefined" ? Promise.resolve() : cargarScript("datos/planes-mantenimiento.js");
+  // Ajustes propios de algunas unidades (ej. 04105 por horómetro), en control-mantenimiento.js.
+  return listo.then(() => { if(typeof aplicarAjustesUnidades === "function") aplicarAjustesUnidades(); });
+}
 
 /* Fecha como "01/09/2026" (siempre con dos dígitos). Así coincide con lo que
    devuelve el servidor (dd/MM/yyyy). toLocaleDateString("es-PE") da
@@ -288,7 +310,7 @@ function soloMisRegistros(lista){
 
 /* ============ VERSIÓN Y ACTUALIZACIÓN DE LA APP ============
    VERSION_APP debe ser igual al número de CACHE_NAME en sw.js. */
-const VERSION_APP = "v27";
+const VERSION_APP = "v28";
 
 function mostrarVersionApp(){
   document.querySelectorAll(".txt-version-app").forEach(el => { el.textContent = "(versión " + VERSION_APP + ")"; });

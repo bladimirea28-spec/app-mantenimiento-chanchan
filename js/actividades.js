@@ -215,7 +215,7 @@ async function renderListaMtto(){
         <span class="badge ${r.sincronizado?'':'pendiente'}">${r.sincronizado?'Sincronizado':'Pendiente'}</span>
       </div>
       ${r.descripcion?`<div class="desc">${esc(r.descripcion)}</div>`:""}
-      <div class="meta">${esc(r.id_ot)} · ${esc(r.area)} · Criticidad ${esc(r.criticidad)} · ${esc(r.fecha)}${r.fotos&&r.fotos.length?' · 📷 '+r.fotos.length:''}</div>
+      <div class="meta">${esc(r.id_ot)} · ${esc(r.area)} · Criticidad ${esc(r.criticidad)} · ${esc(r.fecha)}${cantidadFotos(r)?' · 📷 '+cantidadFotos(r):''}</div>
     </div>
   `).join("");
 }

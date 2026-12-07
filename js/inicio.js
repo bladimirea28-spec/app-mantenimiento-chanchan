@@ -53,7 +53,10 @@ window.addEventListener("offline", actualizarEstadoConexion);
     actualizarEstadoConexion();
     prepararIngreso();   // siempre: intro → ingreso (cuentas guardadas o DNI + PIN) → inicio
     // Lo que va al servidor espera a que termine la intro, para que no la trabe.
-    (window.entradaCerrada || Promise.resolve()).then(() => cargarTecnicosResponsables());
+    (window.entradaCerrada || Promise.resolve()).then(() => {
+      cargarTecnicosResponsables();
+      setTimeout(() => aligerarRegistrosEnviados().catch(e => console.log("Aligerar:", e)), 3000);
+    });
 
     mostrarVersionApp();
     ocultarCargando();   // la app ya se puede usar; lo de abajo va por detrás

@@ -362,6 +362,18 @@
         <textarea id="chk-observaciones" placeholder="Algo más que mantenimiento deba saber"></textarea>
       </div>
 
+      <div class="campo campo-obligatorio" id="chk-campo-combustible" style="display:none;">
+        <label>¿Abasteciste combustible?</label>
+        <div class="chk-marcas chk-combustible">
+          <button type="button" data-valor="SI" onclick="elegirCombustibleChecklist('SI')">SÍ</button>
+          <button type="button" data-valor="NO" onclick="elegirCombustibleChecklist('NO')">NO</button>
+        </div>
+        <div id="chk-caja-galones" style="display:none;margin-top:10px;">
+          <label for="chk-galones">Cantidad abastecida (galones)</label>
+          <input type="number" id="chk-galones" step="0.1" min="0" inputmode="decimal" placeholder="Ej: 5">
+        </div>
+      </div>
+
       <div class="campo campo-obligatorio">
         <label>¿El equipo se puede utilizar?</label>
         <div class="chk-marcas chk-utilizar">

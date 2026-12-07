@@ -722,3 +722,23 @@
   .login-link-verde{color:var(--verde-texto);font-weight:800;}
   .celular-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--linea);margin-top:8px;font-size:13px;}
   .celular-fila > span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+
+  /* ===== Navidad en el inicio (1 dic – 6 ene, js/movimiento.js) ===== */
+  .placa.navidad{padding-top:42px;}
+  .placa.navidad::before,.placa.navidad::after{display:none;}
+  .placa.navidad .placa-fila{position:relative;z-index:2;}
+  .logo-navidad{position:relative;flex-shrink:0;}
+  .gorro-navidad{position:absolute;top:-19px;left:-13px;width:38px;height:32px;transform:rotate(-22deg);pointer-events:none;}
+  .nieve-navidad{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:1;}
+  .nieve-navidad span{position:absolute;top:-6px;border-radius:50%;background:#fff;animation:nieve-cae linear infinite;}
+  @keyframes nieve-cae{0%{transform:translate(0,0);}50%{transform:translate(6px,55px);}100%{transform:translate(-2px,112px);opacity:0;}}
+  /* overflow:hidden: el brillo del último foco no debe salirse del ancho de la pantalla. */
+  .luces-navidad{position:absolute;left:0;right:0;top:0;height:58px;overflow:hidden;pointer-events:none;z-index:3;}
+  .luces-navidad .cable{position:absolute;left:0;top:0;width:100%;height:40px;}
+  .foco-navidad{position:absolute;width:12px;height:20px;transform-origin:50% 0;}
+  .foco-navidad svg{position:absolute;left:-12px;top:0;width:36px;height:38px;overflow:visible;}
+  .foco-navidad .halo{animation:foco-halo var(--d) ease-in-out infinite;animation-delay:var(--r);}
+  .foco-navidad .vidrio{animation:foco-vidrio var(--d) ease-in-out infinite;animation-delay:var(--r);}
+  @keyframes foco-halo{0%,100%{opacity:.85;}45%{opacity:.25;}55%{opacity:.3;}}
+  @keyframes foco-vidrio{0%,100%{opacity:1;}45%{opacity:.62;}55%{opacity:.66;}}
+  @media (prefers-reduced-motion: reduce){ .nieve-navidad{display:none;} }

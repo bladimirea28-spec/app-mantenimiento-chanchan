@@ -254,6 +254,11 @@ function abrirFormChecklist(idPlantilla){
 
   document.getElementById("chk-observaciones").value = "";
   document.querySelectorAll(".chk-utilizar button").forEach(b => b.classList.remove("activo", "marca-C", "marca-NC"));
+  chkCombustible = "";
+  document.getElementById("chk-campo-combustible").style.display = p.pideCombustible ? "block" : "none";
+  document.querySelectorAll(".chk-combustible button").forEach(b => b.classList.remove("activo", "marca-C", "marca-NC"));
+  document.getElementById("chk-caja-galones").style.display = "none";
+  document.getElementById("chk-galones").value = "";
   document.getElementById("chk-error").classList.remove("activo");
   irA("pantalla-form-checklist");
 }
@@ -282,6 +287,27 @@ function elegirUtilizarChecklist(valor){
     b.classList.remove("activo", "marca-C", "marca-NC");
     if(b.dataset.valor === valor) b.classList.add("activo", valor === "SI" ? "marca-C" : "marca-NC");
   });
+}
+
+/* "5 gal", "No" o "—" (checklists de antes de esta pregunta). */
+function textoCombustible(r){
+  if(r.abastecio === "SI") return (r.galones !== "" && r.galones != null ? `${r.galones} gal` : "Sí");
+  if(r.abastecio === "NO") return "No";
+  return "—";
+}
+
+/* "¿Abasteciste combustible?" (solo checklists con pideCombustible). */
+let chkCombustible = "";
+function elegirCombustibleChecklist(valor){
+  chkCombustible = valor;
+  document.querySelectorAll(".chk-combustible button").forEach(b => {
+    b.classList.remove("activo", "marca-C", "marca-NC");
+    if(b.dataset.valor === valor) b.classList.add("activo", "marca-C");
+  });
+  const caja = document.getElementById("chk-caja-galones");
+  caja.style.display = valor === "SI" ? "block" : "none";
+  if(valor === "SI") document.getElementById("chk-galones").focus();
+  else document.getElementById("chk-galones").value = "";
 }
 
 async function cambioEquipoChecklist(){
@@ -383,6 +409,15 @@ async function guardarChecklist(){
     document.getElementById("chk-obs-" + ncSinObs).focus();
     return errorChecklist("Escribe qué falla encontraste en cada punto No conforme (NC).");
   }
+  let galones = "";
+  if(p.pideCombustible){
+    if(!chkCombustible) return errorChecklist("Responde si abasteciste combustible.");
+    if(chkCombustible === "SI"){
+      galones = parseFloat(document.getElementById("chk-galones").value);
+      if(isNaN(galones) || galones <= 0) return errorChecklist("Escribe cuántos galones abasteciste.");
+      if(galones > 200) return errorChecklist("Revisa los galones: parece demasiado para un abastecimiento.");
+    }
+  }
   if(!chkUtilizar) return errorChecklist("Responde si el equipo se puede utilizar.");
 
   const sesion = JSON.parse(localStorage.getItem("sesion_activa") || "{}");
@@ -400,6 +435,8 @@ async function guardarChecklist(){
     nc: chkRespuestas.filter(r => r.marca === "NC").length,
     observados: chkRespuestas.filter(r => r.marca === "O").length,
     puede_utilizar: chkUtilizar,
+    abastecio: p.pideCombustible ? chkCombustible : "",
+    galones: p.pideCombustible && chkCombustible === "SI" ? galones : "",
     observaciones: document.getElementById("chk-observaciones").value.trim(),
     fotos: [...fotosTemp.checklist],
     usuario: sesion.nombre || "—", dni: sesion.dni || "—", rol: sesion.rol || "",
@@ -475,6 +512,7 @@ function checklistDesdeServidor(f){
     equipo_clave:String(f.EQUIPO_CLAVE || ""), equipo:f.EQUIPO, equipo_codigo:f.EQUIPO_CODIGO, area:f.AREA,
     turno:f.TURNO, tractor:f.TRACTOR, lectura:f.LECTURA, lectura_unidad:f.LECTURA_TIPO === "km" ? "km" : "h",
     respuestas, puede_utilizar:f.PUEDE_UTILIZAR, observaciones:f.OBSERVACIONES,
+    abastecio:f.ABASTECIO || "", galones:f.GALONES === "" || f.GALONES == null ? "" : f.GALONES,
     fotos:String(f.FOTOS || "").split("|").map(s => s.trim()).filter(Boolean),
     usuario:f.USUARIO, dni:String(f.DNI || ""), registrado:f.REGISTRADO || "", recibido:f.FECHA_SYNC || "", sincronizado:true
   };
@@ -570,6 +608,7 @@ function renderSemanaChecklist(aviso){
   html += filaExtra(esc(etiquetaLecturaGeneral(p)), r => `${r.lectura} ${r.lectura_unidad || p.lectura.unidad}`);
   if(p.pideTurno) html += filaExtra("Turno", r => r.turno || "—");
   if(p.pideTractor) html += filaExtra("Tractor", r => r.tractor || "—");
+  if(p.pideCombustible) html += filaExtra("⛽ Combustible", textoCombustible);
   html += filaExtra("Responsable", r => r.usuario || "—");
   if(sesion.rol === "admin") html += filaExtra("🕒 Registrado (hora real)", momentoChecklist);
   html += `<tr class="chk-fila-extra"><th>¿Se puede utilizar?</th>${s.dias.map(d =>
@@ -649,6 +688,7 @@ async function exportarSemanaChecklistExcel(){
     ...s.dias.map(d => unir(d.registros.map(r => String(r.lectura) + ((p.lecturaPorEquipo || []).length && r.lectura_unidad ? " " + r.lectura_unidad : ""))))]);
   if(p.pideTurno) filas.push(["TURNO", ...s.dias.map(d => unir(d.registros.map(r => r.turno)))]);
   if(p.pideTractor) filas.push(["TRACTOR", ...s.dias.map(d => unir(d.registros.map(r => r.tractor)))]);
+  if(p.pideCombustible) filas.push(["COMBUSTIBLE ABASTECIDO", ...s.dias.map(d => unir(d.registros.map(textoCombustible)))]);
   filas.push(["RESPONSABLE", ...s.dias.map(d => unir(d.registros.map(r => r.usuario)))]);
   filas.push(["DNI DE LA PERSONA RESPONSABLE", ...s.dias.map(d => unir(d.registros.map(r => r.dni)))]);
   filas.push(["¿EL EQUIPO SE PUEDE UTILIZAR?", ...s.dias.map(d => unir(d.registros.map(r => r.puede_utilizar)))]);
